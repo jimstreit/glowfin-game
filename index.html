@@ -34,15 +34,18 @@ canvas{display:block;border-radius:12px;touch-action:none}
 #diff{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(100%,460px);margin-top:6px}
 #diff[hidden]{display:none}
 #ov .key[hidden]{display:none}
-#diff button{min-height:88px;padding:10px 8px;border-radius:16px;border:2px solid rgba(46,196,182,.45);background:rgba(46,196,182,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#diff button{min-height:64px;padding:10px 8px;border-radius:16px;border:2px solid rgba(46,196,182,.45);background:rgba(46,196,182,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 #diff button b{font-size:19px;color:var(--ink)}
-#diff button span{font-size:13px;color:var(--sub)}
 #diff button.on{border-color:var(--amber);background:rgba(255,194,61,.14)}
 #diff button:hover{border-color:var(--amber)}
-@media(max-width:420px){#diff{grid-template-columns:1fr}#diff button{min-height:56px;flex-direction:row;gap:10px}}
+@media(max-width:420px){#diff{grid-template-columns:1fr}#diff button{min-height:52px}}
 #ov .key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 button{font:inherit;cursor:pointer;color:inherit}
-#go{margin-top:8px;min-height:48px;padding:0 30px;border-radius:999px;border:0;background:var(--amber);color:#2a1600;font-size:18px;font-weight:700;box-shadow:0 0 24px rgba(255,194,61,.45)}
+.btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+#quit{min-height:48px;padding:0 30px;border-radius:999px;border:2px solid rgba(46,196,182,.55);background:rgba(46,196,182,.1);font-size:18px;font-weight:700}
+#quit[hidden]{display:none}
+#quit:hover{border-color:var(--amber)}
+#go{min-height:48px;padding:0 30px;border-radius:999px;border:0;background:var(--amber);color:#2a1600;font-size:18px;font-weight:700;box-shadow:0 0 24px rgba(255,194,61,.45)}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .bar{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
 .bar button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(46,196,182,.45);background:rgba(46,196,182,.1);font-size:15px}
@@ -70,13 +73,13 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     <h2 id="ovT">Glowfin</h2>
     <p id="ovP">Swim the night reef and eat every speck of glowing plankton. Stay clear of the jellyfish. Grab a pearl and they turn blue: that is your moment to chase them.</p>
     <div class="key" id="ovK"><span><i style="background:#fff3b0"></i>Plankton 10</span><span><i style="background:#ffd6f0"></i>Pearl 50</span><span><i style="background:#3557ff"></i>Blue jelly 200+</span><span><i style="background:#ffb38a"></i>Shell bonus</span></div>
-    <div id="diff" hidden><button data-p="novice"><b>Novice</b><span>40% slower</span></button><button data-p="standard"><b>Standard</b><span>20% slower</span></button><button data-p="pro"><b>Pro</b><span>Full speed</span></button></div>
-    <button id="go">Play</button>
+    <div id="diff" hidden><button data-p="novice"><b>Novice</b></button><button data-p="standard"><b>Standard</b></button><button data-p="pro"><b>Pro</b></button></div>
+    <div class="btns"><button id="go">Play</button><button id="quit" hidden>Quit</button></div>
   </div>
 </div>
 <div class="bar"><button id="pauseB">Pause</button><button id="muteB">Sound on</button></div>
 <div class="pad" id="pad"><button class="u" data-d="0" aria-label="Up">▲</button><button class="l" data-d="1" aria-label="Left">◀</button><button class="d" data-d="2" aria-label="Down">▼</button><button class="r" data-d="3" aria-label="Right">▶</button></div>
-<p class="help">Arrow keys or WASD to swim · P to pause · M to mute · Space to start</p>
+<p class="help">Arrow keys or WASD to swim · P to pause, then Q to quit · M to mute · Space to start</p>
 <script>
 {
 const MAP=["#####################","#.........#.........#","#o##.####.#.####.##o#","#...................#","#.##.#.#######.#.##.#","#....#....#....#....#","####.###..#..###.####","####.#.........#.####","####.#.###-###.#.####","    ...#HHHHH#...    ","####.#.#######.#.####","####.#.........#.####","####.#.#######.#.####","#.........#.........#","#.##.####.#.####.##.#","#o........P........o#","###.#.#.#####.#.#.###","#.....#...#...#.....#","#.#######.#.#######.#","#...................#","#####################"];
@@ -89,7 +92,8 @@ let state='start',stT=0,score=0,hi=0,lives=3,level=1,modeIdx=0,modeT=SCHED[0],fr
 const PACE={novice:{n:'Novice',k:.6},standard:{n:'Standard',k:.8},pro:{n:'Pro',k:1}};let pace='pro';
 try{const sp=localStorage.getItem('glowfin-pace');if(PACE[sp])pace=sp}catch(e){}
 const hiKey=()=>pace=='pro'?'glowfin-hi':'glowfin-hi-'+pace;
-function loadHi(){hi=0;try{hi=+localStorage.getItem(hiKey())||0}catch(e){}}
+const best={};
+function loadHi(){hi=best[pace]||0;try{hi=Math.max(hi,+localStorage.getItem(hiKey())||0)}catch(e){}}
 loadHi();
 const wrapC=c=>((c%COLS)+COLS)%COLS;
 const cell=(c,r)=>r<0||r>=ROWS?'#':grid[r][wrapC(c)];
@@ -163,7 +167,7 @@ function updGhost(g,h){
 const near=(a,b,lim)=>{let dx=Math.abs(a.x-b.x);dx=Math.min(dx,COLS-dx);return dx+Math.abs(a.y-b.y)<lim};
 
 /* ---------- rules ---------- */
-function add(n){score+=n;if(!extra&&score>=10000){extra=true;lives++;sfx(700,1400,.4,'triangle',.06)}if(score>hi){hi=score;try{localStorage.setItem(hiKey(),hi)}catch(e){}}hud()}
+function add(n){score+=n;if(!extra&&score>=10000){extra=true;lives++;sfx(700,1400,.4,'triangle',.06)}if(score>hi){hi=best[pace]=score;try{localStorage.setItem(hiKey(),hi)}catch(e){}}hud()}
 function eat(c,r){
   const ch=cell(c,r);if(ch!='.'&&ch!='o')return;
   grid[r][wrapC(c)]=' ';dotsLeft--;eaten++;
@@ -197,14 +201,18 @@ function update(dt){
   for(let rem=dt;rem>0&&state=='playing'&&freeze<=0;rem-=.016)step(Math.min(rem,.016));
 }
 function gameOver(){state='over';showOv('Game over',`You scored ${score.toLocaleString()} on ${PACE[pace].n}. Best on ${PACE[pace].n}: ${hi.toLocaleString()}.`,'Play again',false)}
-function showOv(t,p,b,key){$('diff').hidden=true;$('go').hidden=false;$('ovT').textContent=t;$('ovP').textContent=p;$('go').textContent=b;$('ovK').hidden=!key;$('ov').hidden=false;$('go').focus({preventScroll:true})}
+function showOv(t,p,b,key){$('diff').hidden=true;$('go').hidden=false;$('quit').hidden=true;$('ovT').textContent=t;$('ovP').textContent=p;$('go').textContent=b;$('ovK').hidden=!key;$('ov').hidden=false;$('go').focus({preventScroll:true})}
 function togglePause(){
   if(state=='paused'){state=P._prev;$('ov').hidden=true;$('pauseB').textContent='Pause'}
-  else if(['playing','ready','dying','clear'].includes(state)){P._prev=state;state='paused';$('pauseB').textContent='Resume';showOv('Paused','Press P or Space to keep swimming.','Resume',false)}
+  else if(['playing','ready','dying','clear'].includes(state)){P._prev=state;state='paused';$('pauseB').textContent='Resume';showOv('Paused','Press P or Space to keep swimming, or Q to quit.','Resume',false);$('quit').hidden=false}
 }
+const TITLE_P='Swim the night reef and eat every speck of glowing plankton. Stay clear of the jellyfish. Grab a pearl and they turn blue: that is your moment to chase them.';
+function toTitle(){state='start';score=0;lives=3;level=1;loadMap();resetActors();renderWalls();pops=[];$('pauseB').textContent='Pause';loadHi();hud();showOv('Glowfin',TITLE_P,'Play',true)}
+function quit(){if(state=='paused')toTitle()}
+$('quit').addEventListener('click',e=>{e.stopPropagation();quit()});
 function primary(){initAudio();if(state=='start'||state=='over')choose();else if(state=='paused')togglePause()}
 const dBtns=[...document.querySelectorAll('#diff button')];
-function choose(){state='choose';showOv('Choose your pace','Pick how fast the fish and jellies swim. Pro is full arcade speed.','',false);$('go').hidden=true;$('diff').hidden=false;
+function choose(){state='choose';showOv('Choose your pace','Pick how fast the fish and jellies swim.','',false);$('go').hidden=true;$('diff').hidden=false;
   dBtns.forEach(b=>b.classList.toggle('on',b.dataset.p==pace));dBtns.find(b=>b.dataset.p==pace).focus({preventScroll:true})}
 function pick(p){pace=p;try{localStorage.setItem('glowfin-pace',p)}catch(e){}newGame()}
 dBtns.forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();initAudio();pick(b.dataset.p)}));
@@ -297,12 +305,13 @@ addEventListener('keydown',e=>{
   if(state=='choose'){const i=dBtns.indexOf(document.activeElement);
     if('123'.includes(e.key)&&e.key!=''){e.preventDefault();pick(dBtns[+e.key-1].dataset.p)}
     else if(e.key in KEYS){e.preventDefault();const k=KEYS[e.key],n=k==1||k==0?-1:1;dBtns[((i<0?2:i)+n+3)%3].focus()}
-    else if(e.key=='Escape'){state='start';showOv('Glowfin','Swim the night reef and eat every speck of glowing plankton. Stay clear of the jellyfish. Grab a pearl and they turn blue: that is your moment to chase them.','Play',true)}
+    else if(e.key=='Escape')toTitle();
     return}
   if(e.key in KEYS){e.preventDefault();initAudio();steer(D[KEYS[e.key]])}
   else if(e.key==' '||e.key=='Enter'){if(state=='playing'||state=='ready')return;e.preventDefault();primary()}
   else if(e.key=='p'||e.key=='P'||e.key=='Escape')togglePause();
   else if(e.key=='m'||e.key=='M')toggleMute();
+  else if((e.key=='q'||e.key=='Q')&&state=='paused')quit();
 });
 function toggleMute(){muted=!muted;$('muteB').textContent=muted?'Sound off':'Sound on'}
 $('go').addEventListener('click',e=>{e.stopPropagation();primary()});

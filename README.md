@@ -20,7 +20,7 @@ Your choice is remembered, and each pace keeps its own best score.
 
 - Arrow keys or WASD: swim
 - Space / Enter: start (then pick a pace with the mouse, the arrow keys, or 1 / 2 / 3)
-- P: pause
+- P: pause (the pause screen has Resume and Quit; Q also quits back to the title screen)
 - M: mute
 - On phones and tablets: swipe, or use the on-screen arrows
 
