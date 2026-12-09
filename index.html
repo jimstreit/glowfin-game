@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Glowfin</title>
-<meta name="claude:search" content="An original arcade maze-chase game set in a glowing coral reef at night. You steer a little lantern fish through the maze eating plankton while four jellyfish hunt you; pearls turn the jellies blue so you can chase them back. Neon bioluminescent colours inside an aquarium-style cabinet, in the spirit of classic dot-eating maze games.">
+<meta name="claude:search" content="An original arcade maze-chase game set in a glowing coral reef at night. You steer a little lantern fish through the maze eating plankton while four jellyfish hunt you; pearls turn the jellies blue so you can chase them back. Neon bioluminescent colours inside an aquarium-style cabinet, in the spirit of classic dot-eating maze games. Choose Novice, Standard or Pro pace before each game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -31,6 +31,15 @@ canvas{display:block;border-radius:12px;touch-action:none}
 #ov h2{margin:0;font-size:clamp(32px,7vw,44px);line-height:1.05;color:var(--amber)}
 #ov p{margin:0;max-width:34ch;color:var(--sub)}
 #ov .key{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:14px;color:var(--ink)}
+#diff{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(100%,460px);margin-top:6px}
+#diff[hidden]{display:none}
+#ov .key[hidden]{display:none}
+#diff button{min-height:88px;padding:10px 8px;border-radius:16px;border:2px solid rgba(46,196,182,.45);background:rgba(46,196,182,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#diff button b{font-size:19px;color:var(--ink)}
+#diff button span{font-size:13px;color:var(--sub)}
+#diff button.on{border-color:var(--amber);background:rgba(255,194,61,.14)}
+#diff button:hover{border-color:var(--amber)}
+@media(max-width:420px){#diff{grid-template-columns:1fr}#diff button{min-height:56px;flex-direction:row;gap:10px}}
 #ov .key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 button{font:inherit;cursor:pointer;color:inherit}
 #go{margin-top:8px;min-height:48px;padding:0 30px;border-radius:999px;border:0;background:var(--amber);color:#2a1600;font-size:18px;font-weight:700;box-shadow:0 0 24px rgba(255,194,61,.45)}
@@ -49,6 +58,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <h1>Glowfin</h1>
   <div class="stats">
     <div class="stat"><span>Lives</span><div id="lives"></div></div>
+    <div class="stat"><span>Pace</span><b id="paceS">Pro</b></div>
     <div class="stat"><span>Level</span><b id="lvl">1</b></div>
     <div class="stat"><span>Score</span><b id="sc">0</b></div>
     <div class="stat"><span>Best</span><b id="hi">0</b></div>
@@ -60,6 +70,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     <h2 id="ovT">Glowfin</h2>
     <p id="ovP">Swim the night reef and eat every speck of glowing plankton. Stay clear of the jellyfish. Grab a pearl and they turn blue: that is your moment to chase them.</p>
     <div class="key" id="ovK"><span><i style="background:#fff3b0"></i>Plankton 10</span><span><i style="background:#ffd6f0"></i>Pearl 50</span><span><i style="background:#3557ff"></i>Blue jelly 200+</span><span><i style="background:#ffb38a"></i>Shell bonus</span></div>
+    <div id="diff" hidden><button data-p="novice"><b>Novice</b><span>40% slower</span></button><button data-p="standard"><b>Standard</b><span>20% slower</span></button><button data-p="pro"><b>Pro</b><span>Full speed</span></button></div>
     <button id="go">Play</button>
   </div>
 </div>
@@ -75,7 +86,11 @@ const C=document.getElementById('c'),X=C.getContext('2d'),tank=document.getEleme
 const $=id=>document.getElementById(id);
 let grid,dotsLeft,eaten,T=24,dpr=1,wallImg=[],time=0;
 let state='start',stT=0,score=0,hi=0,lives=3,level=1,modeIdx=0,modeT=SCHED[0],frightT=0,combo=0,freeze=0,fruit=null,pops=[],extra=false,P,G;
-try{hi=+localStorage.getItem('glowfin-hi')||0}catch(e){}
+const PACE={novice:{n:'Novice',k:.6},standard:{n:'Standard',k:.8},pro:{n:'Pro',k:1}};let pace='pro';
+try{const sp=localStorage.getItem('glowfin-pace');if(PACE[sp])pace=sp}catch(e){}
+const hiKey=()=>pace=='pro'?'glowfin-hi':'glowfin-hi-'+pace;
+function loadHi(){hi=0;try{hi=+localStorage.getItem(hiKey())||0}catch(e){}}
+loadHi();
 const wrapC=c=>((c%COLS)+COLS)%COLS;
 const cell=(c,r)=>r<0||r>=ROWS?'#':grid[r][wrapC(c)];
 const open=(c,r)=>!'#-H'.includes(cell(c,r));
@@ -96,7 +111,7 @@ function resetActors(){
   G=[mk(0,'#c77dff',10,7,'out',0,19,-2),mk(1,'#b5f44a',10,9,'house',1.5,1,-2),mk(2,'#ff6fae',9,9,'house',4,19,22),mk(3,'#ff7a45',11,9,'house',7,1,22)];
   modeIdx=0;modeT=SCHED[0];frightT=0;freeze=0;fruit=null;
 }
-function newGame(){initAudio();score=0;lives=3;level=1;extra=false;loadMap();resetActors();renderWalls();state='ready';stT=0;$('ov').hidden=true;hud();jingle()}
+function newGame(){initAudio();loadHi();$('diff').hidden=true;$('go').hidden=false;score=0;lives=3;level=1;extra=false;loadMap();resetActors();renderWalls();state='ready';stT=0;$('ov').hidden=true;hud();jingle()}
 
 /* ---------- movement ---------- */
 function advance(e,dist){
@@ -137,17 +152,18 @@ function ghostCenter(g){
 }
 const reverse=g=>{if(g.state=='out')g.dir={x:-g.dir.x,y:-g.dir.y}};
 function updGhost(g,h){
+  const K=PACE[pace].k;
   if(g.state=='house'){g.bob+=h*4;g.y=9+Math.sin(g.bob)*.3;g.release-=h;if(g.release<=0){g.state='leave';g.y=9}return}
-  if(g.state=='leave'){const sp=3.2*h;if(Math.abs(g.x-10)>.01)g.x+=Math.sign(10-g.x)*Math.min(sp,Math.abs(10-g.x));else{g.x=10;g.y-=sp;if(g.y<=7){g.y=7;g.state='out';g.dir=Math.random()<.5?D[1]:D[3]}}return}
-  if(g.state=='enter'){g.y+=8*h;if(g.y>=9){g.y=9;g.fright=false;g.state='leave'}return}
+  if(g.state=='leave'){const sp=3.2*K*h;if(Math.abs(g.x-10)>.01)g.x+=Math.sign(10-g.x)*Math.min(sp,Math.abs(10-g.x));else{g.x=10;g.y-=sp;if(g.y<=7){g.y=7;g.state='out';g.dir=Math.random()<.5?D[1]:D[3]}}return}
+  if(g.state=='enter'){g.y+=8*K*h;if(g.y>=9){g.y=9;g.fright=false;g.state='leave'}return}
   let sp=Math.min(8.6,6.6+level*.3);
   if(g.state=='eyes')sp=15;else if(g.fright)sp=4.2;else if(Math.round(g.y)==9&&(g.x<4||g.x>16))sp=3.8;
-  advance(g,sp*h);
+  advance(g,sp*K*h);
 }
 const near=(a,b,lim)=>{let dx=Math.abs(a.x-b.x);dx=Math.min(dx,COLS-dx);return dx+Math.abs(a.y-b.y)<lim};
 
 /* ---------- rules ---------- */
-function add(n){score+=n;if(!extra&&score>=10000){extra=true;lives++;sfx(700,1400,.4,'triangle',.06)}if(score>hi){hi=score;try{localStorage.setItem('glowfin-hi',hi)}catch(e){}}hud()}
+function add(n){score+=n;if(!extra&&score>=10000){extra=true;lives++;sfx(700,1400,.4,'triangle',.06)}if(score>hi){hi=score;try{localStorage.setItem(hiKey(),hi)}catch(e){}}hud()}
 function eat(c,r){
   const ch=cell(c,r);if(ch!='.'&&ch!='o')return;
   grid[r][wrapC(c)]=' ';dotsLeft--;eaten++;
@@ -159,7 +175,7 @@ function eat(c,r){
 function step(h){
   if(frightT>0){frightT-=h;if(frightT<=0)for(const g of G)g.fright=false}
   else{modeT-=h;if(modeT<=0){modeIdx++;modeT=SCHED[Math.min(modeIdx,SCHED.length-1)];G.forEach(reverse)}}
-  advance(P,Math.min(9,7.6+level*.2)*(frightT>0?1.1:1)*h);
+  advance(P,Math.min(9,7.6+level*.2)*(frightT>0?1.1:1)*PACE[pace].k*h);
   if(P.dir.x||P.dir.y){P.face=P.dir;P.anim+=h}
   if(state!='playing')return;
   for(const g of G)updGhost(g,h);
@@ -172,7 +188,7 @@ function step(h){
 }
 function update(dt){
   for(const b of bubbles){b.y-=b.s*dt;if(b.y<-1){b.y=ROWS+1;b.x=Math.random()*COLS}}
-  if(state=='start'||state=='over'||state=='paused')return;
+  if(state=='start'||state=='over'||state=='paused'||state=='choose')return;
   stT+=dt;pops=pops.filter(p=>(p.t-=dt)>0);
   if(state=='ready'){if(stT>1.8)state='playing';return}
   if(state=='dying'){if(stT>1.8){lives--;hud();if(lives<=0)gameOver();else{resetActors();state='ready';stT=0}}return}
@@ -180,15 +196,20 @@ function update(dt){
   if(freeze>0){freeze-=dt;return}
   for(let rem=dt;rem>0&&state=='playing'&&freeze<=0;rem-=.016)step(Math.min(rem,.016));
 }
-function gameOver(){state='over';showOv('Game over',`You scored ${score.toLocaleString()}. Best so far: ${hi.toLocaleString()}.`,'Play again',false)}
-function showOv(t,p,b,key){$('ovT').textContent=t;$('ovP').textContent=p;$('go').textContent=b;$('ovK').hidden=!key;$('ov').hidden=false;$('go').focus({preventScroll:true})}
+function gameOver(){state='over';showOv('Game over',`You scored ${score.toLocaleString()} on ${PACE[pace].n}. Best on ${PACE[pace].n}: ${hi.toLocaleString()}.`,'Play again',false)}
+function showOv(t,p,b,key){$('diff').hidden=true;$('go').hidden=false;$('ovT').textContent=t;$('ovP').textContent=p;$('go').textContent=b;$('ovK').hidden=!key;$('ov').hidden=false;$('go').focus({preventScroll:true})}
 function togglePause(){
   if(state=='paused'){state=P._prev;$('ov').hidden=true;$('pauseB').textContent='Pause'}
   else if(['playing','ready','dying','clear'].includes(state)){P._prev=state;state='paused';$('pauseB').textContent='Resume';showOv('Paused','Press P or Space to keep swimming.','Resume',false)}
 }
-function primary(){initAudio();if(state=='start'||state=='over')newGame();else if(state=='paused')togglePause()}
+function primary(){initAudio();if(state=='start'||state=='over')choose();else if(state=='paused')togglePause()}
+const dBtns=[...document.querySelectorAll('#diff button')];
+function choose(){state='choose';showOv('Choose your pace','Pick how fast the fish and jellies swim. Pro is full arcade speed.','',false);$('go').hidden=true;$('diff').hidden=false;
+  dBtns.forEach(b=>b.classList.toggle('on',b.dataset.p==pace));dBtns.find(b=>b.dataset.p==pace).focus({preventScroll:true})}
+function pick(p){pace=p;try{localStorage.setItem('glowfin-pace',p)}catch(e){}newGame()}
+dBtns.forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();initAudio();pick(b.dataset.p)}));
 const fishSvg='<svg width="22" height="16" viewBox="0 0 22 16"><path d="M2 2 L7 8 L2 14Z" fill="#ff9f1c"/><ellipse cx="13" cy="8" rx="8" ry="6" fill="#ffc23d"/><circle cx="16" cy="6" r="1.6" fill="#04102a"/></svg>';
-function hud(){$('sc').textContent=score.toLocaleString();$('hi').textContent=hi.toLocaleString();$('lvl').textContent=level;$('lives').innerHTML=fishSvg.repeat(Math.max(0,lives))}
+function hud(){$('sc').textContent=score.toLocaleString();$('hi').textContent=hi.toLocaleString();$('lvl').textContent=level;$('paceS').textContent=PACE[pace].n;$('lives').innerHTML=fishSvg.repeat(Math.max(0,lives))}
 
 /* ---------- drawing ---------- */
 function resize(){
@@ -273,6 +294,11 @@ function frame(now){const dt=Math.min(.05,(now-(frame.last||now))/1000);frame.la
 /* ---------- input ---------- */
 const KEYS={ArrowUp:0,w:0,W:0,ArrowLeft:1,a:1,A:1,ArrowDown:2,s:2,S:2,ArrowRight:3,d:3,D:3};
 addEventListener('keydown',e=>{
+  if(state=='choose'){const i=dBtns.indexOf(document.activeElement);
+    if('123'.includes(e.key)&&e.key!=''){e.preventDefault();pick(dBtns[+e.key-1].dataset.p)}
+    else if(e.key in KEYS){e.preventDefault();const k=KEYS[e.key],n=k==1||k==0?-1:1;dBtns[((i<0?2:i)+n+3)%3].focus()}
+    else if(e.key=='Escape'){state='start';showOv('Glowfin','Swim the night reef and eat every speck of glowing plankton. Stay clear of the jellyfish. Grab a pearl and they turn blue: that is your moment to chase them.','Play',true)}
+    return}
   if(e.key in KEYS){e.preventDefault();initAudio();steer(D[KEYS[e.key]])}
   else if(e.key==' '||e.key=='Enter'){if(state=='playing'||state=='ready')return;e.preventDefault();primary()}
   else if(e.key=='p'||e.key=='P'||e.key=='Escape')togglePause();
@@ -280,7 +306,7 @@ addEventListener('keydown',e=>{
 });
 function toggleMute(){muted=!muted;$('muteB').textContent=muted?'Sound off':'Sound on'}
 $('go').addEventListener('click',e=>{e.stopPropagation();primary()});
-$('pauseB').addEventListener('click',()=>{if(state=='paused')togglePause();else if(state=='start'||state=='over')primary();else togglePause()});
+$('pauseB').addEventListener('click',()=>{if(state=='choose')return;if(state=='paused')togglePause();else if(state=='start'||state=='over')primary();else togglePause()});
 $('muteB').addEventListener('click',()=>{initAudio();toggleMute()});
 for(const b of document.querySelectorAll('.pad button'))b.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();steer(D[+b.dataset.d])});
 let t0=null;
@@ -288,7 +314,7 @@ tank.addEventListener('touchstart',e=>{const t=e.touches[0];t0={x:t.clientX,y:t.
 tank.addEventListener('touchmove',e=>{if(!t0)return;e.preventDefault();const t=e.touches[0],dx=t.clientX-t0.x,dy=t.clientY-t0.y;
   if(Math.hypot(dx,dy)>22){steer(Math.abs(dx)>Math.abs(dy)?D[dx>0?3:1]:D[dy>0?2:0]);t0={x:t.clientX,y:t.clientY}}},{passive:false});
 tank.addEventListener('touchend',()=>t0=null);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&state!='paused'&&state!='start'&&state!='over')togglePause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!['paused','start','over','choose'].includes(state))togglePause()});
 addEventListener('resize',resize);
 
 loadMap();resetActors();resize();hud();requestAnimationFrame(frame);

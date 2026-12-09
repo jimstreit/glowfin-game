@@ -4,10 +4,22 @@ An original arcade maze-chase game set in a glowing coral reef at night. Steer a
 
 **Play:** open `index.html` in any browser. No install or build step.
 
+## Pace
+
+Before each game you choose a pace:
+
+| Pace | Speed |
+| --- | --- |
+| Novice | 40% slower |
+| Standard | 20% slower |
+| Pro | Full arcade speed |
+
+Your choice is remembered, and each pace keeps its own best score.
+
 ## Controls
 
 - Arrow keys or WASD: swim
-- Space / Enter: start
+- Space / Enter: start (then pick a pace with the mouse, the arrow keys, or 1 / 2 / 3)
 - P: pause
 - M: mute
 - On phones and tablets: swipe, or use the on-screen arrows
